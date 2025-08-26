@@ -22,7 +22,7 @@
 <div class="container mt-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>Data Holiday</h2>
-    <button class="btn btn-pink" data-bs-toggle="modal" data-bs-target="#formModal">Add Holiday</button>
+    <button class="btn btn-pink" onclick="openAddModal()">Add Holiday</button>
   </div>
 
   <table class="table table-bordered text-center">
@@ -39,9 +39,9 @@
 
 <div class="modal fade" id="formModal" tabindex="-1">
   <div class="modal-dialog">
-    <form id="formTambah" class="modal-content">
+    <form id="formHoliday" class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">Add Holiday</h5>
+        <h5 class="modal-title" id="modalTitle">Add Holiday</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -60,6 +60,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const apiURL = "http://localhost:8000/api/holiday";
+let editId = null; // buat penanda apakah add / edit
 
 // tampilin semua data
 function renderTable() {
@@ -75,13 +76,35 @@ function renderTable() {
                     <td>${item.tujuan}</td>
                     <td>${item.kota}</td>
                     <td>${item.transportasi}</td>
-                    <td><button class="btn btn-danger btn-sm" onclick="deleteHoliday(${item.id})">Delete</button></td>
+                    <td>
+                        <button class="btn btn-warning btn-sm" onclick="openEditModal(${item.id}, '${item.keluarga}', '${item.tujuan}', '${item.kota}', '${item.transportasi}')">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteHoliday(${item.id})">Delete</button>
+                    </td>
                 </tr>`).join('');
         } else {
             tabel.innerHTML = `<tr><td colspan="6">No Data Found</td></tr>`;
         }
     })
     .catch(err => console.error(err));
+}
+
+// buka modal buat tambah 
+function openAddModal() {
+    editId = null;
+    document.getElementById('modalTitle').innerText = "Add Holiday";
+    document.getElementById('formHoliday').reset();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('formModal')).show();
+}
+
+// buka modal buat edit
+function openEditModal(id, keluarga, tujuan, kota, transportasi) {
+    editId = id;
+    document.getElementById('modalTitle').innerText = "Edit Holiday";
+    document.getElementById('keluarga').value = keluarga;
+    document.getElementById('tujuan').value = tujuan;
+    document.getElementById('kota').value = kota;
+    document.getElementById('transportasi').value = transportasi;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('formModal')).show();
 }
 
 // hapus data
@@ -97,8 +120,8 @@ function deleteHoliday(id) {
     }
 }
 
-// tambah data
-document.getElementById('formTambah').addEventListener('submit', function(e){
+// submit buat tambah dan edit data
+document.getElementById('formHoliday').addEventListener('submit', function(e){
     e.preventDefault();
     let data = {
         keluarga: document.getElementById('keluarga').value,
@@ -107,22 +130,32 @@ document.getElementById('formTambah').addEventListener('submit', function(e){
         transportasi: document.getElementById('transportasi').value
     };
 
-    fetch(`${apiURL}/store.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data)
-    })
-    .then(res => res.json())
-    .then(result => {
-        if(result.status == 200){
+    if(editId){ // edit data
+        fetch(`${apiURL}/update.php?id=${editId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(res => res.json())
+        .then(result => {
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('formModal')).hide();
+            renderTable();
+        })
+        .catch(err => console.error(err));
+    } else { // tambah data
+        fetch(`${apiURL}/store.php`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(res => res.json())
+        .then(result => {
             this.reset();
             bootstrap.Modal.getOrCreateInstance(document.getElementById('formModal')).hide();
             renderTable();
-        } else {
-            alert("Gagal: " + result.message);
-        }
-    })
-    .catch(err => console.error(err));
+        })
+        .catch(err => console.error(err));
+    }
 });
 
 renderTable();
